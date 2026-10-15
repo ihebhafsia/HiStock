@@ -1,0 +1,1268 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum ProductType {
+  SIMPLE
+  VARIABLE
+  SERVICE
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model User {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  email                   String                   @unique @db.Citext
+  fullName                String                   @db.VarChar(160)
+  passwordHash            String                   @db.VarChar(255)
+  emailVerifiedAt         DateTime?                @db.Timestamptz(3)
+  status                  UserStatus               @default(ACTIVE)
+  createdAt               DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                 @updatedAt @db.Timestamptz(3)
+  sessions                AuthSession[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  securityEvents          SecurityEvent[]
+  memberships             OrganizationMembership[]
+  createdOrganizations    Organization[]           @relation("OrganizationCreator")
+  sentInvitations         OrganizationInvitation[] @relation("InvitationSender")
+  acceptedInvitations     OrganizationInvitation[] @relation("InvitationRecipient")
+  auditEvents             AuditLog[]                @relation("AuditActor")
+  createdProducts         Product[]                 @relation("ProductCreator")
+  createdContacts         BusinessContact[]         @relation("ContactCreator")
+  contactActivities       ContactActivity[]         @relation("ContactActivityActor")
+  contactImports          ContactImportJob[]        @relation("ContactImportCreator")
+  cashierSales            Sale[]                     @relation("SaleCashier")
+  posCarts                PosCart[]
+  salePayments            SalePayment[]
+  processedReturns        SaleReturn[]
+  processedRefunds        SaleRefund[]
+  createdPurchaseOrders PurchaseOrder[] @relation("PurchaseOrderCreator")
+  approvedPurchaseOrders PurchaseOrder[] @relation("PurchaseOrderApprover")
+  purchaseApprovals PurchaseApproval[]
+  goodsReceipts GoodsReceipt[]
+  createdSupplierReturns SupplierReturn[] @relation("SupplierReturnCreator")
+  approvedSupplierReturns SupplierReturn[] @relation("SupplierReturnApprover")
+
+  @@index([status, createdAt])
+  @@map("users")
+}
+
+model Organization {
+  id          String                   @id @default(uuid()) @db.Uuid
+  name        String                   @db.VarChar(160)
+  slug        String                   @unique @db.VarChar(160)
+  businessType String?                 @db.VarChar(80)
+  email       String?                  @db.Citext
+  phone       String?                  @db.VarChar(40)
+  address     String?                  @db.VarChar(500)
+  country     String                   @default("TN") @db.VarChar(2)
+  currency    String                   @default("TND") @db.VarChar(3)
+  timezone    String                   @default("Africa/Tunis") @db.VarChar(80)
+  logoUrl     String?                  @db.VarChar(1000)
+  status      OrganizationStatus       @default(ACTIVE)
+  createdById String                   @db.Uuid
+  createdAt   DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime                 @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime?                @db.Timestamptz(3)
+  creator     User                     @relation("OrganizationCreator", fields: [createdById], references: [id])
+  memberships OrganizationMembership[]
+  roles       Role[]
+  invitations OrganizationInvitation[]
+  auditLogs   AuditLog[]
+  categories  Category[]
+  products    Product[]
+  variants    ProductVariant[]
+  units       UnitOfMeasure[]
+  attributes  ProductAttribute[]
+  stockLocations StockLocation[]
+  stockBalances StockBalance[]
+  stockMovements StockMovement[]
+  inventoryOperations InventoryOperation[]
+  inventoryOutbox InventoryOutboxEvent[]
+  contacts BusinessContact[]
+  contactTags ContactTag[]
+  contactCustomFields ContactCustomFieldDefinition[]
+  contactImportJobs ContactImportJob[]
+  sales Sale[]
+  posCarts PosCart[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts GoodsReceipt[]
+  supplierReturns SupplierReturn[]
+  supplierProducts SupplierProduct[]
+  reorderRules ReorderRule[]
+  reorderRecommendations ReorderRecommendation[]
+
+  @@index([createdById, createdAt])
+  @@index([status, deletedAt])
+  @@map("organizations")
+}
+
+enum BusinessContactType {
+  INDIVIDUAL
+  COMPANY
+}
+
+enum BusinessContactStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum BusinessContactRole {
+  CUSTOMER
+  SUPPLIER
+}
+
+enum ContactCustomFieldType {
+  TEXT
+  NUMBER
+  DATE
+  BOOLEAN
+  SELECT
+}
+
+enum ContactImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model BusinessContact {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  type BusinessContactType
+  displayName String @db.VarChar(200)
+  legalName String? @db.VarChar(200)
+  firstName String? @db.VarChar(100)
+  lastName String? @db.VarChar(100)
+  email String? @db.Citext
+  phone String? @db.VarChar(40)
+  alternatePhone String? @db.VarChar(40)
+  website String? @db.VarChar(500)
+  taxIdentifier String? @db.VarChar(100)
+  registrationNumber String? @db.VarChar(100)
+  preferredLanguage String? @db.VarChar(12)
+  currency String? @db.VarChar(3)
+  status BusinessContactStatus @default(ACTIVE)
+  notes String? @db.VarChar(4000)
+  createdById String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  creator User @relation("ContactCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  roles ContactRole[]
+  addresses ContactAddress[]
+  people ContactPerson[]
+  financial ContactFinancialSettings?
+  tags ContactTagAssignment[]
+  customValues ContactCustomFieldValue[]
+  activities ContactActivity[]
+  sales Sale[]
+  posCarts PosCart[]
+  suppliedPurchaseOrders PurchaseOrder[]
+  supplierProducts SupplierProduct[]
+  supplierReturns SupplierReturn[]
+  preferredRecommendations ReorderRecommendation[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status, displayName, id])
+  @@index([organizationId, createdAt, id])
+  @@index([organizationId, email])
+  @@index([organizationId, phone])
+  @@index([organizationId, taxIdentifier])
+  @@map("business_contacts")
+}
+
+model ContactRole {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  contactId String @db.Uuid
+  role BusinessContactRole
+  contact BusinessContact @relation(fields: [contactId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, contactId, role])
+  @@index([organizationId, role, contactId])
+  @@map("contact_roles")
+}
+
+model ContactAddress {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  contactId String @db.Uuid
+  label String @db.VarChar(80)
+  addressLine1 String @db.VarChar(300)
+  addressLine2 String? @db.VarChar(300)
+  city String? @db.VarChar(120)
+  region String? @db.VarChar(120)
+  postalCode String? @db.VarChar(30)
+  country String @db.VarChar(2)
+  isDefaultBilling Boolean @default(false)
+  isDefaultShipping Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  contact BusinessContact @relation(fields: [contactId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([id, organizationId])
+  @@index([organizationId, contactId, city])
+  @@map("contact_addresses")
+}
+
+model ContactPerson {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  businessContactId String @db.Uuid
+  fullName String @db.VarChar(160)
+  jobTitle String? @db.VarChar(120)
+  email String? @db.Citext
+  phone String? @db.VarChar(40)
+  isPrimary Boolean @default(false)
+  notes String? @db.VarChar(1000)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  contact BusinessContact @relation(fields: [businessContactId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([id, organizationId])
+  @@index([organizationId, businessContactId])
+  @@map("contact_people")
+}
+
+model ContactFinancialSettings {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  contactId String @db.Uuid
+  paymentTermsDays Int @default(0)
+  creditLimit Decimal? @db.Decimal(19, 3)
+  currency String @db.VarChar(3)
+  taxExempt Boolean @default(false)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  contact BusinessContact @relation(fields: [contactId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, contactId])
+  @@unique([contactId, organizationId])
+  @@map("contact_financial_settings")
+}
+
+model ContactTag {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  name String @db.VarChar(80)
+  color String @db.VarChar(9)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  assignments ContactTagAssignment[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, name])
+  @@map("contact_tags")
+}
+
+model ContactTagAssignment {
+  organizationId String @db.Uuid
+  contactId String @db.Uuid
+  tagId String @db.Uuid
+  contact BusinessContact @relation(fields: [contactId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  tag ContactTag @relation(fields: [tagId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@id([organizationId, contactId, tagId])
+  @@map("contact_tag_assignments")
+}
+
+model ContactCustomFieldDefinition {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  key String @db.VarChar(80)
+  label String @db.VarChar(120)
+  type ContactCustomFieldType
+  options Json?
+  required Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  values ContactCustomFieldValue[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, key])
+  @@map("contact_custom_field_definitions")
+}
+
+model ContactCustomFieldValue {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  contactId String @db.Uuid
+  definitionId String @db.Uuid
+  value Json
+  contact BusinessContact @relation(fields: [contactId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  definition ContactCustomFieldDefinition @relation(fields: [definitionId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, contactId, definitionId])
+  @@map("contact_custom_field_values")
+}
+
+model ContactActivity {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  contactId String @db.Uuid
+  actorId String @db.Uuid
+  activityType String @db.VarChar(80)
+  description String @db.VarChar(1000)
+  metadata Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  contact BusinessContact @relation(fields: [contactId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  actor User @relation("ContactActivityActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, contactId, createdAt, id])
+  @@map("contact_activities")
+}
+
+model ContactImportJob {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  createdById String @db.Uuid
+  status ContactImportStatus @default(PENDING)
+  sourceFileKey String @db.VarChar(500)
+  totalRows Int @default(0)
+  processedRows Int @default(0)
+  failedRows Int @default(0)
+  errorReportKey String? @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  creator User @relation("ContactImportCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt, id])
+  @@map("contact_import_jobs")
+}
+
+enum SaleStatus {
+  DRAFT
+  COMPLETED
+  PARTIALLY_RETURNED
+  RETURNED
+  VOIDED
+}
+
+enum SalePaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CARD_EXTERNAL
+  OTHER
+}
+
+enum SalePaymentStatus {
+  RECORDED
+  REVERSED
+}
+
+enum SaleReturnStatus {
+  DRAFT
+  COMPLETED
+  CANCELLED
+}
+
+enum SaleReturnCondition {
+  SELLABLE
+  DAMAGED
+  NOT_RESTOCKED
+}
+
+enum PosCartStatus {
+  ACTIVE
+  CHECKED_OUT
+  ABANDONED
+}
+
+model Sale {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  saleNumber String @db.VarChar(40)
+  checkoutKey String @db.VarChar(128)
+  requestHash String @db.Char(64)
+  customerId String? @db.Uuid
+  stockLocationId String @db.Uuid
+  cashierId String @db.Uuid
+  status SaleStatus @default(COMPLETED)
+  subtotal Decimal @db.Decimal(19, 3)
+  discountTotal Decimal @db.Decimal(19, 3)
+  taxTotal Decimal @db.Decimal(19, 3)
+  grandTotal Decimal @db.Decimal(19, 3)
+  currency String @db.VarChar(3)
+  notes String? @db.VarChar(1000)
+  completedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  customer BusinessContact? @relation(fields: [customerId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  location StockLocation @relation(fields: [stockLocationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  cashier User @relation("SaleCashier", fields: [cashierId], references: [id], onDelete: Restrict)
+  items SaleItem[]
+  payments SalePayment[]
+  returns SaleReturn[]
+  receipt SaleReceipt?
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, saleNumber])
+  @@unique([organizationId, checkoutKey])
+  @@index([organizationId, createdAt, id])
+  @@index([organizationId, customerId, createdAt])
+  @@map("sales")
+}
+
+model SaleItem {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  saleId String @db.Uuid
+  productVariantId String @db.Uuid
+  productNameSnapshot String @db.VarChar(200)
+  skuSnapshot String @db.VarChar(100)
+  quantity Decimal @db.Decimal(19, 3)
+  unitPrice Decimal @db.Decimal(19, 3)
+  discountAmount Decimal @db.Decimal(19, 3)
+  taxRate Decimal @db.Decimal(9, 6)
+  taxAmount Decimal @db.Decimal(19, 3)
+  lineTotal Decimal @db.Decimal(19, 3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  sale Sale @relation(fields: [saleId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  returnItems SaleReturnItem[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, saleId])
+  @@map("sale_items")
+}
+
+model SalePayment {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  saleId String @db.Uuid
+  method SalePaymentMethod
+  amount Decimal @db.Decimal(19, 3)
+  currency String @db.VarChar(3)
+  reference String? @db.VarChar(160)
+  status SalePaymentStatus @default(RECORDED)
+  recordedById String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  sale Sale @relation(fields: [saleId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  recordedBy User @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, saleId, createdAt])
+  @@map("sale_payments")
+}
+
+model SaleReturn {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  saleId String @db.Uuid
+  returnNumber String @db.VarChar(40)
+  idempotencyKey String @db.VarChar(128)
+  reason String @db.VarChar(500)
+  status SaleReturnStatus @default(DRAFT)
+  refundTotal Decimal @default(0) @db.Decimal(19, 3)
+  processedById String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  sale Sale @relation(fields: [saleId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  processedBy User @relation(fields: [processedById], references: [id], onDelete: Restrict)
+  items SaleReturnItem[]
+  refunds SaleRefund[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, returnNumber])
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, saleId, createdAt])
+  @@map("sale_returns")
+}
+
+model SaleReturnItem {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  saleReturnId String @db.Uuid
+  saleItemId String @db.Uuid
+  quantity Decimal @db.Decimal(19, 3)
+  refundAmount Decimal @db.Decimal(19, 3)
+  restock Boolean @default(false)
+  condition SaleReturnCondition
+  saleReturn SaleReturn @relation(fields: [saleReturnId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  saleItem SaleItem @relation(fields: [saleItemId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, saleReturnId])
+  @@index([organizationId, saleItemId])
+  @@map("sale_return_items")
+}
+
+model SaleRefund {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  saleReturnId String @db.Uuid
+  method SalePaymentMethod
+  amount Decimal @db.Decimal(19, 3)
+  currency String @db.VarChar(3)
+  reference String? @db.VarChar(160)
+  status SalePaymentStatus @default(RECORDED)
+  processedById String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  saleReturn SaleReturn @relation(fields: [saleReturnId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  processedBy User @relation(fields: [processedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, saleReturnId, createdAt])
+  @@map("sale_refunds")
+}
+
+model PosCart {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  userId String @db.Uuid
+  stockLocationId String @db.Uuid
+  customerId String? @db.Uuid
+  status PosCartStatus @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  location StockLocation @relation(fields: [stockLocationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  items PosCartItem[]
+  customer BusinessContact? @relation(fields: [customerId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([id, organizationId])
+  @@index([organizationId, userId, status])
+  @@map("pos_carts")
+}
+
+model PosCartItem {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  cartId String @db.Uuid
+  productVariantId String @db.Uuid
+  quantity Decimal @db.Decimal(19, 3)
+  quotedUnitPrice Decimal @db.Decimal(19, 3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  cart PosCart @relation(fields: [cartId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, cartId, productVariantId])
+  @@map("pos_cart_items")
+}
+
+model SaleReceipt {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  saleId String @db.Uuid
+  receiptNumber String @db.VarChar(40)
+  storageKey String? @db.VarChar(500)
+  generatedAt DateTime? @db.Timestamptz(3)
+  sale Sale @relation(fields: [saleId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([saleId, organizationId])
+  @@unique([organizationId, receiptNumber])
+  @@map("sale_receipts")
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+  CLOSED
+}
+
+enum GoodsReceiptStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+}
+
+enum SupplierReturnStatus {
+  DRAFT
+  APPROVED
+  COMPLETED
+  CANCELLED
+}
+
+enum PurchaseApprovalAction {
+  APPROVED
+  REJECTED
+}
+
+enum ReorderRecommendationStatus {
+  OPEN
+  CONVERTED
+  DISMISSED
+}
+
+model PurchaseOrder {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  purchaseOrderNumber String @db.VarChar(40)
+  supplierId String @db.Uuid
+  stockLocationId String @db.Uuid
+  createdById String @db.Uuid
+  approvedById String? @db.Uuid
+  status PurchaseOrderStatus @default(DRAFT)
+  currency String @db.VarChar(3)
+  subtotal Decimal @db.Decimal(19, 3)
+  discountTotal Decimal @default(0) @db.Decimal(19, 3)
+  taxTotal Decimal @default(0) @db.Decimal(19, 3)
+  grandTotal Decimal @db.Decimal(19, 3)
+  expectedDeliveryDate DateTime? @db.Date
+  notes String? @db.VarChar(1000)
+  submittedAt DateTime? @db.Timestamptz(3)
+  approvedAt DateTime? @db.Timestamptz(3)
+  orderedAt DateTime? @db.Timestamptz(3)
+  version Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  supplier BusinessContact @relation(fields: [supplierId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  location StockLocation @relation(fields: [stockLocationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy User @relation("PurchaseOrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy User? @relation("PurchaseOrderApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  items PurchaseOrderItem[]
+  receipts GoodsReceipt[]
+  approvals PurchaseApproval[]
+  supplierReturns SupplierReturn[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, purchaseOrderNumber])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, supplierId, createdAt])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  purchaseOrderId String @db.Uuid
+  productVariantId String @db.Uuid
+  productNameSnapshot String @db.VarChar(200)
+  skuSnapshot String @db.VarChar(100)
+  orderedQuantity Decimal @db.Decimal(19, 3)
+  unitCost Decimal @db.Decimal(19, 3)
+  discountAmount Decimal @default(0) @db.Decimal(19, 3)
+  taxRate Decimal @default(0) @db.Decimal(9, 6)
+  taxAmount Decimal @default(0) @db.Decimal(19, 3)
+  lineTotal Decimal @db.Decimal(19, 3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  order PurchaseOrder @relation(fields: [purchaseOrderId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  receiptItems GoodsReceiptItem[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, purchaseOrderId, productVariantId])
+  @@map("purchase_order_items")
+}
+
+model GoodsReceipt {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  purchaseOrderId String @db.Uuid
+  receiptNumber String @db.VarChar(40)
+  idempotencyKey String @db.VarChar(128)
+  requestHash String @db.Char(64)
+  receivedById String @db.Uuid
+  stockLocationId String @db.Uuid
+  status GoodsReceiptStatus @default(POSTED)
+  supplierDeliveryReference String? @db.VarChar(160)
+  receivedAt DateTime @db.Timestamptz(3)
+  postedAt DateTime? @db.Timestamptz(3)
+  notes String? @db.VarChar(1000)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  order PurchaseOrder @relation(fields: [purchaseOrderId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  receivedBy User @relation(fields: [receivedById], references: [id], onDelete: Restrict)
+  location StockLocation @relation(fields: [stockLocationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  items GoodsReceiptItem[]
+  supplierReturns SupplierReturn[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, receiptNumber])
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, purchaseOrderId, receivedAt])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptItem {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  goodsReceiptId String @db.Uuid
+  purchaseOrderItemId String @db.Uuid
+  receivedQuantity Decimal @db.Decimal(19, 3)
+  acceptedQuantity Decimal @db.Decimal(19, 3)
+  rejectedQuantity Decimal @db.Decimal(19, 3)
+  rejectionReason String? @db.VarChar(300)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  receipt GoodsReceipt @relation(fields: [goodsReceiptId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  orderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  returnItems SupplierReturnItem[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, goodsReceiptId, purchaseOrderItemId])
+  @@index([organizationId, purchaseOrderItemId])
+  @@map("goods_receipt_items")
+}
+
+model SupplierReturn {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  supplierId String @db.Uuid
+  purchaseOrderId String? @db.Uuid
+  goodsReceiptId String? @db.Uuid
+  returnNumber String @db.VarChar(40)
+  reason String @db.VarChar(500)
+  status SupplierReturnStatus @default(DRAFT)
+  createdById String @db.Uuid
+  approvedById String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  supplier BusinessContact @relation(fields: [supplierId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  order PurchaseOrder? @relation(fields: [purchaseOrderId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  receipt GoodsReceipt? @relation(fields: [goodsReceiptId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy User @relation("SupplierReturnCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy User? @relation("SupplierReturnApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  items SupplierReturnItem[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, returnNumber])
+  @@index([organizationId, supplierId, createdAt])
+  @@map("supplier_returns")
+}
+
+model SupplierReturnItem {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  supplierReturnId String @db.Uuid
+  productVariantId String @db.Uuid
+  goodsReceiptItemId String? @db.Uuid
+  quantity Decimal @db.Decimal(19, 3)
+  unitCostSnapshot Decimal @db.Decimal(19, 3)
+  reason String @db.VarChar(300)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  supplierReturn SupplierReturn @relation(fields: [supplierReturnId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  receiptItem GoodsReceiptItem? @relation(fields: [goodsReceiptItemId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, supplierReturnId])
+  @@index([organizationId, goodsReceiptItemId])
+  @@map("supplier_return_items")
+}
+
+model PurchaseApproval {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  purchaseOrderId String @db.Uuid
+  approverId String @db.Uuid
+  action PurchaseApprovalAction
+  comment String? @db.VarChar(1000)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  order PurchaseOrder @relation(fields: [purchaseOrderId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  approver User @relation(fields: [approverId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, purchaseOrderId, createdAt])
+  @@map("purchase_approvals")
+}
+
+model SupplierProduct {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  supplierId String @db.Uuid
+  productVariantId String @db.Uuid
+  supplierSku String? @db.VarChar(100)
+  lastPurchaseCost Decimal? @db.Decimal(19, 3)
+  currency String @db.VarChar(3)
+  minimumOrderQuantity Decimal @default(1) @db.Decimal(19, 3)
+  leadTimeDays Int @default(0)
+  isPreferred Boolean @default(false)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  supplier BusinessContact @relation(fields: [supplierId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, supplierId, productVariantId])
+  @@index([organizationId, productVariantId, isPreferred])
+  @@map("supplier_products")
+}
+
+model ReorderRule {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  productVariantId String @db.Uuid
+  stockLocationId String @db.Uuid
+  minimumQuantity Decimal @db.Decimal(19, 3)
+  targetQuantity Decimal @db.Decimal(19, 3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  location StockLocation @relation(fields: [stockLocationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, productVariantId, stockLocationId])
+  @@map("reorder_rules")
+}
+
+model ReorderRecommendation {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  productVariantId String @db.Uuid
+  stockLocationId String @db.Uuid
+  currentQuantity Decimal @db.Decimal(19, 3)
+  incomingQuantity Decimal @db.Decimal(19, 3)
+  minimumQuantity Decimal @db.Decimal(19, 3)
+  suggestedQuantity Decimal @db.Decimal(19, 3)
+  preferredSupplierId String? @db.Uuid
+  status ReorderRecommendationStatus @default(OPEN)
+  generatedAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  location StockLocation @relation(fields: [stockLocationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  preferredSupplier BusinessContact? @relation(fields: [preferredSupplierId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, status, generatedAt])
+  @@index([organizationId, productVariantId, stockLocationId, status])
+  @@map("reorder_recommendations")
+}
+
+model OrganizationMembership {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  userId         String           @db.Uuid
+  roleId         String           @db.Uuid
+  status         MembershipStatus @default(ACTIVE)
+  joinedAt       DateTime         @default(now()) @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role           Role             @relation(fields: [roleId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+  @@index([userId, status])
+  @@index([organizationId, roleId, status])
+  @@map("organization_memberships")
+}
+
+model Role {
+  id             String                   @id @default(uuid()) @db.Uuid
+  organizationId String                   @db.Uuid
+  name           String                   @db.VarChar(40)
+  description    String                   @db.VarChar(300)
+  isSystem       Boolean                  @default(true)
+  createdAt      DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                 @updatedAt @db.Timestamptz(3)
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  memberships    OrganizationMembership[]
+  permissions    RolePermission[]
+  invitations    OrganizationInvitation[]
+
+  @@unique([organizationId, name])
+  @@unique([id, organizationId])
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  key         String           @unique @db.VarChar(100)
+  description String           @db.VarChar(300)
+  module      String           @db.VarChar(50)
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model OrganizationInvitation {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  email          String           @db.Citext
+  roleId         String           @db.Uuid
+  tokenHash      String           @unique @db.Char(64)
+  invitedById    String           @db.Uuid
+  acceptedById   String?          @db.Uuid
+  status         InvitationStatus @default(PENDING)
+  expiresAt      DateTime         @db.Timestamptz(3)
+  acceptedAt     DateTime?        @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  role           Role             @relation(fields: [roleId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  invitedBy      User             @relation("InvitationSender", fields: [invitedById], references: [id])
+  acceptedBy     User?            @relation("InvitationRecipient", fields: [acceptedById], references: [id])
+
+  @@index([organizationId, status, createdAt])
+  @@index([email, status])
+  @@map("organization_invitations")
+}
+
+model AuditLog {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  actorId        String?      @db.Uuid
+  action         String       @db.VarChar(100)
+  entityType     String       @db.VarChar(80)
+  entityId       String       @db.VarChar(80)
+  metadata       Json?
+  ipAddress      String?      @db.VarChar(45)
+  userAgent      String?      @db.VarChar(500)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor          User?        @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt, id])
+  @@map("audit_logs")
+}
+
+model Category {
+  id             String     @id @default(uuid()) @db.Uuid
+  organizationId String     @db.Uuid
+  name           String     @db.VarChar(160)
+  slug           String     @db.VarChar(160)
+  description    String?    @db.VarChar(1000)
+  parentId       String?    @db.Uuid
+  sortOrder      Int        @default(0)
+  isActive       Boolean    @default(true)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?  @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  parent         Category?  @relation("CategoryTree", fields: [parentId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  children       Category[] @relation("CategoryTree")
+  products       Product[]
+
+  @@unique([organizationId, slug])
+  @@unique([id, organizationId])
+  @@index([organizationId, parentId, isActive])
+  @@map("categories")
+}
+
+model UnitOfMeasure {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String?   @db.Uuid
+  name           String    @db.VarChar(80)
+  symbol         String    @db.VarChar(20)
+  precision      Int       @default(0)
+  isActive       Boolean   @default(true)
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  products       Product[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, symbol])
+  @@map("units_of_measure")
+}
+
+model Product {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  categoryId     String?       @db.Uuid
+  name           String        @db.VarChar(200)
+  description    String?       @db.VarChar(4000)
+  brand          String?       @db.VarChar(120)
+  productType    ProductType   @default(SIMPLE)
+  status         ProductStatus @default(DRAFT)
+  baseUnitId     String        @db.Uuid
+  trackInventory Boolean       @default(true)
+  isTaxable      Boolean       @default(false)
+  createdById    String        @db.Uuid
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?     @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  category       Category?     @relation(fields: [categoryId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  baseUnit       UnitOfMeasure @relation(fields: [baseUnitId], references: [id], onDelete: Restrict)
+  creator        User          @relation("ProductCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  variants       ProductVariant[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId, status, createdAt, id])
+  @@index([organizationId, categoryId, status])
+  @@index([organizationId, name])
+  @@map("products")
+}
+
+model ProductVariant {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizationId String      @db.Uuid
+  productId      String      @db.Uuid
+  sku            String      @db.VarChar(100)
+  barcode        String?     @db.VarChar(160)
+  name           String      @db.VarChar(160)
+  attributes     Json        @default("{}")
+  salePrice      Decimal     @db.Decimal(19, 3)
+  referenceCost  Decimal     @db.Decimal(19, 3)
+  currency       String      @db.VarChar(3)
+  isDefault      Boolean     @default(false)
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  product        Product     @relation(fields: [productId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  stockBalances StockBalance[]
+  stockMovements StockMovement[]
+  saleItems SaleItem[]
+  posCartItems PosCartItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  supplierProducts SupplierProduct[]
+  reorderRules ReorderRule[]
+  reorderRecommendations ReorderRecommendation[]
+  supplierReturnItems SupplierReturnItem[]
+
+  @@unique([organizationId, sku])
+  @@unique([id, organizationId])
+  @@unique([organizationId, barcode])
+  @@index([organizationId, productId, isActive])
+  @@map("product_variants")
+}
+
+enum StockMovementType {
+  OPENING_STOCK
+  MANUAL_INCREASE
+  MANUAL_DECREASE
+  STOCK_COUNT_CORRECTION
+  REVERSAL
+  SALE
+  SALE_RETURN
+  PURCHASE_RECEIPT
+  SUPPLIER_RETURN
+}
+
+model StockLocation {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  code String @db.VarChar(40)
+  name String @db.VarChar(160)
+  isDefault Boolean @default(false)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  balances StockBalance[]
+  movements StockMovement[]
+  sales Sale[]
+  posCarts PosCart[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts GoodsReceipt[]
+  reorderRules ReorderRule[]
+  reorderRecommendations ReorderRecommendation[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, code])
+  @@map("stock_locations")
+}
+
+model StockBalance {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  productVariantId String @db.Uuid
+  stockLocationId String @db.Uuid
+  quantity Decimal @default(0) @db.Decimal(19, 3)
+  version Int @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  location StockLocation @relation(fields: [stockLocationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([organizationId, productVariantId, stockLocationId])
+  @@map("stock_balances")
+}
+
+model InventoryOperation {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  idempotencyKey String @db.VarChar(128)
+  operationType String @db.VarChar(40)
+  requestHash String @db.Char(64)
+  resultPayload Json?
+  performedById String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  movements StockMovement[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@unique([id, organizationId])
+  @@map("inventory_operations")
+}
+
+model StockMovement {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  productVariantId String @db.Uuid
+  stockLocationId String @db.Uuid
+  operationId String @db.Uuid
+  movementType StockMovementType
+  quantityDelta Decimal @db.Decimal(19, 3)
+  quantityBefore Decimal @db.Decimal(19, 3)
+  quantityAfter Decimal @db.Decimal(19, 3)
+  reason String @db.VarChar(200)
+  notes String? @db.VarChar(1000)
+  reversesMovementId String? @unique @db.Uuid
+  performedById String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  variant ProductVariant @relation(fields: [productVariantId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  location StockLocation @relation(fields: [stockLocationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  operation InventoryOperation @relation(fields: [operationId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, productVariantId, stockLocationId, createdAt, id])
+  @@map("stock_movements")
+}
+
+model InventoryOutboxEvent {
+  id String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  eventType String @db.VarChar(80)
+  aggregateId String @db.Uuid
+  payload Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  processedAt DateTime? @db.Timestamptz(3)
+  retryCount Int @default(0)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([processedAt, createdAt])
+  @@map("inventory_outbox_events")
+}
+
+model ProductAttribute {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  name           String @db.VarChar(100)
+  type           String @default("TEXT") @db.VarChar(30)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  values         ProductAttributeValue[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, name])
+  @@map("product_attributes")
+}
+
+model ProductAttributeValue {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  attributeId    String @db.Uuid
+  value          String @db.VarChar(160)
+  sortOrder      Int @default(0)
+  attribute      ProductAttribute @relation(fields: [attributeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([attributeId, value])
+  @@map("product_attribute_values")
+}
+
+model AuthSession {
+  id                      String                @id @default(uuid()) @db.Uuid
+  userId                  String                @db.Uuid
+  tokenFamilyId           String                @db.Uuid
+  currentRefreshTokenHash String                @unique @db.Char(64)
+  deviceLabel             String?               @db.VarChar(120)
+  platform                String?               @db.VarChar(40)
+  createdAt               DateTime              @default(now()) @db.Timestamptz(3)
+  lastUsedAt              DateTime              @default(now()) @db.Timestamptz(3)
+  expiresAt               DateTime              @db.Timestamptz(3)
+  revokedAt               DateTime?             @db.Timestamptz(3)
+  revokeReason            String?               @db.VarChar(80)
+  user                    User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHistory     RefreshTokenHistory[]
+
+  @@index([userId, revokedAt, createdAt])
+  @@index([tokenFamilyId, revokedAt])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+model RefreshTokenHistory {
+  id         String      @id @default(uuid()) @db.Uuid
+  sessionId  String      @db.Uuid
+  tokenHash  String      @unique @db.Char(64)
+  consumedAt DateTime    @db.Timestamptz(3)
+  expiresAt  DateTime    @db.Timestamptz(3)
+  session    AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, expiresAt])
+  @@map("refresh_token_history")
+}
+
+model EmailVerificationToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique @db.Char(64)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consumedAt, expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique @db.Char(64)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consumedAt, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model SecurityEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  eventType String   @db.VarChar(80)
+  ipAddress String?  @db.VarChar(45)
+  requestId String?  @db.VarChar(128)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("security_events")
+}

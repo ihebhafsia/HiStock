@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.vscode
+**/.env
+**/.env.*
+!.env.example
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.dart_tool
+**/build
+docs

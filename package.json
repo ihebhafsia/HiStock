@@ -1,0 +1,49 @@
+{
+  "name": "histock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HiStock mobile-first inventory and business management SaaS",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=22.11.0 <23",
+    "pnpm": "10.28.2"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:android": "node scripts/dev.mjs --android",
+    "dev:api": "node scripts/dev.mjs --api-only",
+    "dev:admin": "node scripts/dev.mjs --admin-only",
+    "dev:flutter": "node scripts/dev.mjs --flutter-only",
+    "setup": "node scripts/setup.mjs",
+    "infra:up": "docker compose up --detach --wait",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs --follow",
+    "infra:check": "docker compose config --quiet",
+    "db:generate": "pnpm --dir apps/api exec prisma generate",
+    "db:migrate": "pnpm --dir apps/api exec prisma migrate deploy",
+    "db:migrate:dev": "pnpm --dir apps/api exec prisma migrate dev",
+    "db:migrate:deploy": "pnpm --dir apps/api exec prisma migrate deploy",
+    "db:studio": "pnpm --dir apps/api exec prisma studio",
+    "format": "pnpm run format:node && pnpm run format:mobile",
+    "format:node": "prettier --write .",
+    "format:mobile": "cd apps/mobile && dart format lib test integration_test",
+    "format:check": "pnpm run format:check:node && pnpm run format:check:mobile",
+    "format:check:node": "prettier --check .",
+    "format:check:mobile": "cd apps/mobile && dart format --output=none --set-exit-if-changed lib test integration_test",
+    "lint": "pnpm run lint:node && pnpm run lint:mobile",
+    "lint:node": "pnpm --recursive --if-present run lint",
+    "lint:mobile": "cd apps/mobile && flutter analyze",
+    "typecheck": "pnpm run typecheck:node",
+    "typecheck:node": "pnpm --recursive --if-present run typecheck",
+    "test": "pnpm run test:node && pnpm run test:mobile",
+    "test:node": "pnpm --recursive --if-present run test",
+    "test:mobile": "cd apps/mobile && flutter test",
+    "build": "pnpm run build:node",
+    "build:node": "pnpm --recursive --if-present run build",
+    "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "devDependencies": {
+    "prettier": "3.9.10"
+  }
+}
